@@ -1,0 +1,75 @@
+# Valkey-Cluster über 3 PCs: auf jedem PC laufen zwei Nodes (a und b).
+# Dieselbe Datei auf allen PCs, die Unterschiede stehen in der .env (HOST_IP).
+# Initialisierung einmalig per ./cluster-init.sh, siehe README.md.
+
+name: valkey
+
+x-valkey: &valkey
+  image: valkey/valkey:9.2-trixie
+  network_mode: host
+  restart: unless-stopped
+  stop_grace_period: 30s
+  environment:
+    # valkey-cli liest das Passwort hieraus (Healthcheck, cluster-init.sh)
+    VALKEYCLI_AUTH: ${VALKEY_ADMIN_PASSWORD:?VALKEY_ADMIN_PASSWORD fehlt in .env}
+  ulimits:
+    nofile:
+      soft: 65535
+      hard: 65535
+
+services:
+  valkey-a:
+    <<: *valkey
+    container_name: valkey-a
+    command:
+      - valkey-server
+      - /usr/local/etc/valkey/valkey.conf
+      - --port
+      - "${VALKEY_PORT_A:-7001}"
+      - --bind
+      - "${HOST_IP:?HOST_IP fehlt in .env}"
+      - "127.0.0.1"
+      - --cluster-announce-ip
+      - "${HOST_IP}"
+      - --masterauth
+      - "${VALKEY_REPL_PASSWORD:?VALKEY_REPL_PASSWORD fehlt in .env}"
+    volumes:
+      - valkey-a-data:/data
+      - ./valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_A:-7001} ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  valkey-b:
+    <<: *valkey
+    container_name: valkey-b
+    command:
+      - valkey-server
+      - /usr/local/etc/valkey/valkey.conf
+      - --port
+      - "${VALKEY_PORT_B:-7002}"
+      - --bind
+      - "${HOST_IP}"
+      - "127.0.0.1"
+      - --cluster-announce-ip
+      - "${HOST_IP}"
+      - --masterauth
+      - "${VALKEY_REPL_PASSWORD}"
+    volumes:
+      - valkey-b-data:/data
+      - ./valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_B:-7002} ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  valkey-a-data:
+  valkey-b-data:
