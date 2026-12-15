@@ -1,0 +1,15 @@
+# Initiale Benutzerliste, kopieren nach users.txt.
+# Format pro Zeile: <name> <passwort> <ACL-Regeln ...>
+# Die User "default", "admin" und "replica" legt gen-users-acl.sh selbst an.
+# Regeln: https://valkey.io/topics/acl/
+#
+# Passwörter dürfen keine Leerzeichen enthalten.
+
+# Anwendung: alle Keys, alles außer gefährlichen Befehlen
+app       bitte-aendern-app       ~* &* +@all -@dangerous
+
+# Nur lesen
+readonly  bitte-aendern-readonly  ~* +@read +@connection -@dangerous
+
+# Monitoring (z. B. Prometheus-Exporter)
+monitor   bitte-aendern-monitor   -@all +@connection +info +ping +client|list +cluster|info +cluster|nodes +slowlog|get +latency|latest +config|get
