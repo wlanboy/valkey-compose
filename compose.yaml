@@ -35,7 +35,7 @@ services:
       - "${VALKEY_REPL_PASSWORD:?VALKEY_REPL_PASSWORD fehlt in .env}"
     volumes:
       - valkey-a-data:/data
-      - ./valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
       - ./users.acl:/usr/local/etc/valkey/users.acl:ro
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_A:-7001} ping | grep -q PONG"]
@@ -61,7 +61,7 @@ services:
       - "${VALKEY_REPL_PASSWORD}"
     volumes:
       - valkey-b-data:/data
-      - ./valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
       - ./users.acl:/usr/local/etc/valkey/users.acl:ro
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_B:-7002} ping | grep -q PONG"]
