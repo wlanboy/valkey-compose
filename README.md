@@ -10,16 +10,20 @@ Docker-Compose-Setup für einen Valkey-Cluster (Image `valkey/valkey:9.2-trixie`
 
 Jede Replica liegt auf einem anderen PC als ihr Master. Fällt ein PC aus, übernimmt die Replica auf einem der anderen PCs.
 
+Zum Entwickeln und Testen gibt es zusätzlich ein [Single-PC-Setup](#single-pc-setup) mit allen sechs Nodes auf einem Rechner.
+
 ## Dateien
 
-| Datei               | Zweck                                                       |
-|---------------------|-------------------------------------------------------------|
-| `compose.yaml`      | Zwei Nodes pro PC, `network_mode: host`, Volumes            |
-| `valkey.conf`       | Gemeinsame Konfiguration: Cluster, RDB + AOF, ACL           |
-| `.env.example`      | Vorlage für die `.env` pro PC                               |
-| `users.txt.example` | Vorlage für die initiale Benutzerliste                      |
-| `gen-users-acl.sh`  | Erzeugt `users.acl` aus `.env` und `users.txt`              |
-| `cluster-init.sh`   | Baut den Cluster einmalig auf                               |
+| Datei                    | Zweck                                                  |
+|--------------------------|--------------------------------------------------------|
+| `compose.yaml`           | Zwei Nodes pro PC, `network_mode: host`, Volumes       |
+| `compose.single.yaml`    | Sechs Nodes auf einem PC (Single-PC-Setup)             |
+| `config/valkey.conf`     | Gemeinsame Konfiguration: Cluster, RDB + AOF, ACL      |
+| `.env.example`           | Vorlage für die `.env` pro PC                          |
+| `users.txt.example`      | Vorlage für die initiale Benutzerliste                 |
+| `gen-users-acl.sh`       | Erzeugt `users.acl` aus `.env` und `users.txt`         |
+| `cluster-init.sh`        | Baut den Cluster über 3 PCs einmalig auf               |
+| `cluster-init-single.sh` | Baut den Single-PC-Cluster einmalig auf                |
 
 ## Voraussetzungen
 
@@ -122,3 +126,45 @@ docker exec valkey-a valkey-cli --user admin --cluster check 192.168.1.11:7001
 - Valkey lauscht nur auf `HOST_IP` und `127.0.0.1`, nicht auf allen Interfaces.
 - Ändert sich die IP eines PCs, `HOST_IP` anpassen und die Container neu starten. Valkey meldet die neue Adresse über `cluster-announce-ip` an die anderen Nodes.
 - Andere Ports: `VALKEY_PORT_A` und `VALKEY_PORT_B` in der `.env` setzen, auf allen PCs gleich. Die Firewall-Regeln entsprechend anpassen.
+
+## Single-PC-Setup
+
+`compose.single.yaml` startet alle sechs Nodes auf einem Rechner, auf den Ports 7001 bis 7006 (Cluster-Bus 17001 bis 17006). Clients sprechen wie beim Drei-PC-Setup das Cluster-Protokoll. Damit lässt sich Anwendungscode gegen einen echten Cluster testen, inklusive Slot-Redirects und Hash-Tags.
+
+Die Replicas fangen hier nur den Ausfall einzelner Container ab. Fällt der PC aus, ist der ganze Cluster weg. Für den Betrieb ist das Drei-PC-Setup gedacht.
+
+Beide Setups nutzen dieselben Ports. Auf einem PC läuft deshalb immer nur eines von beiden.
+
+Einrichtung:
+
+1. `.env` anlegen. Gebraucht werden nur `VALKEY_ADMIN_PASSWORD`, `VALKEY_REPL_PASSWORD` und `SINGLE_HOST_IP`. Mit `127.0.0.1` (Standard) ist der Cluster nur lokal erreichbar. Mit der LAN-IP des PCs erreichen ihn auch andere Rechner. Dafür muss die Firewall die Ports 7001 bis 7006 und 17001 bis 17006 freigeben.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Benutzerliste anlegen und `users.acl` erzeugen, wie beim Drei-PC-Setup:
+
+   ```bash
+   cp users.txt.example users.txt
+   ./gen-users-acl.sh
+   ```
+
+3. Starten und den Cluster initialisieren:
+
+   ```bash
+   docker compose -f compose.single.yaml up -d
+   docker compose -f compose.single.yaml ps    # alle sechs Container "healthy"
+   ./cluster-init-single.sh
+   ```
+
+   `valkey-cli --cluster create` verteilt dabei Master und Replicas selbst. Die Warnung, dass Replicas auf demselben Host wie ihr Master liegen, ist hier zu erwarten.
+
+Nutzung und Status:
+
+```bash
+valkey-cli -c -h 127.0.0.1 -p 7001 --user app --pass <passwort>
+docker exec valkey-single-1 valkey-cli --user admin --cluster check 127.0.0.1:7001
+```
+
+Die Volumes heißen `valkey-single_valkey-1-data` bis `valkey-single_valkey-6-data`. `docker compose -f compose.single.yaml down -v` löscht sie, danach muss `./cluster-init-single.sh` erneut laufen.

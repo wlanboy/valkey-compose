@@ -1,0 +1,118 @@
+# Valkey-Cluster auf EINEM PC: 6 Nodes (3 Master, 3 Replicas) auf den Ports 7001-7006.
+# Zum Entwickeln und Testen. Fällt der PC aus, ist der ganze Cluster weg.
+# Start:  docker compose -f compose.single.yaml up -d
+# Danach einmalig ./cluster-init-single.sh, siehe README.md.
+
+name: valkey-single
+
+x-valkey: &valkey
+  image: valkey/valkey:9.2-trixie
+  network_mode: host
+  restart: unless-stopped
+  stop_grace_period: 30s
+  environment:
+    # valkey-cli liest das Passwort hieraus (Healthcheck, cluster-init-single.sh)
+    VALKEYCLI_AUTH: ${VALKEY_ADMIN_PASSWORD:?VALKEY_ADMIN_PASSWORD fehlt in .env}
+  ulimits:
+    nofile:
+      soft: 65535
+      hard: 65535
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 10s
+
+services:
+  valkey-1:
+    <<: *valkey
+    container_name: valkey-single-1
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7001",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD:?VALKEY_REPL_PASSWORD fehlt in .env}"]
+    volumes:
+      - valkey-1-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7001 ping | grep -q PONG"]
+
+  valkey-2:
+    <<: *valkey
+    container_name: valkey-single-2
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7002",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    volumes:
+      - valkey-2-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7002 ping | grep -q PONG"]
+
+  valkey-3:
+    <<: *valkey
+    container_name: valkey-single-3
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7003",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    volumes:
+      - valkey-3-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7003 ping | grep -q PONG"]
+
+  valkey-4:
+    <<: *valkey
+    container_name: valkey-single-4
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7004",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    volumes:
+      - valkey-4-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7004 ping | grep -q PONG"]
+
+  valkey-5:
+    <<: *valkey
+    container_name: valkey-single-5
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7005",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    volumes:
+      - valkey-5-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7005 ping | grep -q PONG"]
+
+  valkey-6:
+    <<: *valkey
+    container_name: valkey-single-6
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7006",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    volumes:
+      - valkey-6-data:/data
+      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7006 ping | grep -q PONG"]
+
+volumes:
+  valkey-1-data:
+  valkey-2-data:
+  valkey-3-data:
+  valkey-4-data:
+  valkey-5-data:
+  valkey-6-data:
