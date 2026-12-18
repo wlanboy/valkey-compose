@@ -2,3 +2,6 @@
 users.txt
 users.acl
 users.acl.tmp
+masterauth.conf
+masterauth.conf.tmp
+backup/

@@ -10,65 +10,75 @@ x-valkey: &valkey
   restart: unless-stopped
   stop_grace_period: 30s
   environment:
-    # valkey-cli liest das Passwort hieraus (Healthcheck, cluster-init.sh)
+    # valkey-cli liest das Passwort hieraus (Healthcheck, Cluster-Skripte)
     VALKEYCLI_AUTH: ${VALKEY_ADMIN_PASSWORD:?VALKEY_ADMIN_PASSWORD fehlt in .env}
   ulimits:
     nofile:
       soft: 65535
       hard: 65535
 
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 10s
+
+# Gemeinsame Dateien. create_host_path: false lässt den Start mit einer Fehlermeldung
+# abbrechen, wenn eine Datei fehlt, statt an ihrer Stelle ein leeres Verzeichnis anzulegen.
+x-mounts:
+  config: &mount-config
+    type: bind
+    source: ./config/valkey.conf
+    target: /usr/local/etc/valkey/valkey.conf
+    read_only: true
+    bind: { create_host_path: false }
+  acl: &mount-acl
+    type: bind
+    source: ./users.acl
+    target: /usr/local/etc/valkey/users.acl
+    read_only: true
+    bind: { create_host_path: false }
+  masterauth: &mount-masterauth
+    type: bind
+    source: ./masterauth.conf
+    target: /usr/local/etc/valkey/masterauth.conf
+    read_only: true
+    bind: { create_host_path: false }
+
 services:
   valkey-a:
     <<: *valkey
     container_name: valkey-a
-    command:
-      - valkey-server
-      - /usr/local/etc/valkey/valkey.conf
-      - --port
-      - "${VALKEY_PORT_A:-7001}"
-      - --bind
-      - "${HOST_IP:?HOST_IP fehlt in .env}"
-      - "127.0.0.1"
-      - --cluster-announce-ip
-      - "${HOST_IP}"
-      - --masterauth
-      - "${VALKEY_REPL_PASSWORD:?VALKEY_REPL_PASSWORD fehlt in .env}"
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "${VALKEY_PORT_A:-7001}",
+              --bind, "${HOST_IP:?HOST_IP fehlt in .env}", "127.0.0.1",
+              --cluster-announce-ip, "${HOST_IP}",
+              --maxmemory, "${VALKEY_MAXMEMORY:-1gb}"]
     volumes:
       - valkey-a-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
+      <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_A:-7001} ping | grep -q PONG"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
 
   valkey-b:
     <<: *valkey
     container_name: valkey-b
-    command:
-      - valkey-server
-      - /usr/local/etc/valkey/valkey.conf
-      - --port
-      - "${VALKEY_PORT_B:-7002}"
-      - --bind
-      - "${HOST_IP}"
-      - "127.0.0.1"
-      - --cluster-announce-ip
-      - "${HOST_IP}"
-      - --masterauth
-      - "${VALKEY_REPL_PASSWORD}"
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "${VALKEY_PORT_B:-7002}",
+              --bind, "${HOST_IP}", "127.0.0.1",
+              --cluster-announce-ip, "${HOST_IP}",
+              --maxmemory, "${VALKEY_MAXMEMORY:-1gb}"]
     volumes:
       - valkey-b-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
+      <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -p ${VALKEY_PORT_B:-7002} ping | grep -q PONG"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
 
 volumes:
   valkey-a-data:

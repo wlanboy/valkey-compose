@@ -24,17 +24,42 @@ x-healthcheck: &healthcheck
   retries: 5
   start_period: 10s
 
+# Gemeinsame Dateien. create_host_path: false lässt den Start mit einer Fehlermeldung
+# abbrechen, wenn eine Datei fehlt, statt an ihrer Stelle ein leeres Verzeichnis anzulegen.
+x-mounts:
+  config: &mount-config
+    type: bind
+    source: ./config/valkey.conf
+    target: /usr/local/etc/valkey/valkey.conf
+    read_only: true
+    bind: { create_host_path: false }
+  acl: &mount-acl
+    type: bind
+    source: ./users.acl
+    target: /usr/local/etc/valkey/users.acl
+    read_only: true
+    bind: { create_host_path: false }
+  masterauth: &mount-masterauth
+    type: bind
+    source: ./masterauth.conf
+    target: /usr/local/etc/valkey/masterauth.conf
+    read_only: true
+    bind: { create_host_path: false }
+
 services:
   valkey-1:
     <<: *valkey
     container_name: valkey-single-1
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7001",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD:?VALKEY_REPL_PASSWORD fehlt in .env}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7001",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-1-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7001 ping | grep -q PONG"]
@@ -42,13 +67,16 @@ services:
   valkey-2:
     <<: *valkey
     container_name: valkey-single-2
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7002",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7002",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-2-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7002 ping | grep -q PONG"]
@@ -56,13 +84,16 @@ services:
   valkey-3:
     <<: *valkey
     container_name: valkey-single-3
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7003",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7003",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-3-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7003 ping | grep -q PONG"]
@@ -70,13 +101,16 @@ services:
   valkey-4:
     <<: *valkey
     container_name: valkey-single-4
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7004",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7004",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-4-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7004 ping | grep -q PONG"]
@@ -84,13 +118,16 @@ services:
   valkey-5:
     <<: *valkey
     container_name: valkey-single-5
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7005",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7005",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-5-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7005 ping | grep -q PONG"]
@@ -98,13 +135,16 @@ services:
   valkey-6:
     <<: *valkey
     container_name: valkey-single-6
-    command: [valkey-server, /usr/local/etc/valkey/valkey.conf, --port, "7006",
-              --bind, "${SINGLE_HOST_IP:-127.0.0.1}", --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
-              --masterauth, "${VALKEY_REPL_PASSWORD}"]
+    command: [valkey-server, /usr/local/etc/valkey/valkey.conf,
+              --port, "7006",
+              --bind, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --cluster-announce-ip, "${SINGLE_HOST_IP:-127.0.0.1}",
+              --maxmemory, "${SINGLE_MAXMEMORY:-256mb}"]
     volumes:
       - valkey-6-data:/data
-      - ./config/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
-      - ./users.acl:/usr/local/etc/valkey/users.acl:ro
+      - *mount-config
+      - *mount-acl
+      - *mount-masterauth
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "valkey-cli --user admin -h ${SINGLE_HOST_IP:-127.0.0.1} -p 7006 ping | grep -q PONG"]
