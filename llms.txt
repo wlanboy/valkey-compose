@@ -1,0 +1,38 @@
+# valkey-compose
+
+> Docker-Compose-Setup für einen Valkey-Cluster mit 3 Mastern und 3 Replicas auf drei PCs, dazu ein Single-PC-Setup mit sechs Nodes zum Entwickeln und Testen.
+
+Auf jedem PC laufen zwei Nodes mit dem Image `valkey/valkey:9.2-trixie` und `network_mode: host`. Jede Replica liegt auf einem anderen PC als ihr Master. Shard 1 PC1:a mit Replica PC2:b, Shard 2 PC2:a mit Replica PC3:b, Shard 3 PC3:a mit Replica PC1:b. Fällt ein PC aus, übernimmt nach `cluster-node-timeout` (5 Sekunden) die Replica auf einem anderen PC.
+
+Dienste und Ports im Drei-PC-Setup (`compose.yaml`, Projektname `valkey`):
+
+- `valkey-a`: Client-Port 7001 (`VALKEY_PORT_A`), Cluster-Bus 17001, Volume `valkey-a-data`
+- `valkey-b`: Client-Port 7002 (`VALKEY_PORT_B`), Cluster-Bus 17002, Volume `valkey-b-data`
+
+Im Single-PC-Setup (`compose.single.yaml`, Projektname `valkey-single`) laufen `valkey-1` bis `valkey-6` (Container `valkey-single-1` bis `valkey-single-6`) auf den Ports 7001 bis 7006, Cluster-Bus 17001 bis 17006. Beide Setups nutzen dieselben Ports, auf einem PC läuft immer nur eines.
+
+Voraussetzungen: Docker mit Compose-Plugin unter Linux auf allen drei PCs, `vm.overcommit_memory = 1`. Die Cluster-Bus-Ports haben keine Anmeldung und dürfen nur für die drei PCs erreichbar sein.
+
+Anwendung im Drei-PC-Setup: Repo auf alle PCs kopieren, `cp .env.example .env` und `HOST_IP` pro PC setzen, `cp users.txt.example users.txt` und `./gen-users-acl.sh` (erzeugt `users.acl` und `masterauth.conf`), auf allen PCs `docker compose up -d`, dann auf einem PC `./cluster-init.sh`. Nach einem Ausfall, sobald alle PCs wieder laufen, `./cluster-rebalance.sh`. Im Single-PC-Setup: `.env` und ACL-Dateien wie oben, `docker compose -f compose.single.yaml up -d`, dann `./cluster-init-single.sh`.
+
+Benutzer: `default` ist deaktiviert, `admin` hat alle Rechte, `replica` nur Replikation. Weitere User kommen aus `users.txt` (in der Vorlage `app`, `readonly`, `monitor`). `users.acl` enthält nur SHA-256-Hashes. Klartext-Passwörter stehen in `.env`, `users.txt` und `masterauth.conf`, alle drei in `.gitignore`. Persistenz über AOF (`appendfsync everysec`) und RDB-Snapshots im Volume, `maxmemory-policy noeviction`.
+
+## Docs
+
+- [README.md](https://github.com/wlanboy/valkey-compose/blob/main/README.md): Einrichtung, Benutzer, Speicher, Persistenz, Ausfall eines PCs, leere Nodes wieder aufnehmen, Backup und Restore, Image-Update, Single-PC-Setup
+
+## Compose und Konfiguration
+
+- [compose.yaml](https://github.com/wlanboy/valkey-compose/blob/main/compose.yaml): zwei Nodes pro PC mit Healthcheck und Volumes
+- [compose.single.yaml](https://github.com/wlanboy/valkey-compose/blob/main/compose.single.yaml): sechs Nodes auf einem PC
+- [config/valkey.conf](https://github.com/wlanboy/valkey-compose/blob/main/config/valkey.conf): gemeinsame Konfiguration für Cluster, RDB und AOF, ACL und Speicher
+- [.env.example](https://github.com/wlanboy/valkey-compose/blob/main/.env.example): Vorlage für `HOST_IP`, Ports, `VALKEY_MAXMEMORY`, Passwörter, `CLUSTER_HOSTS` und die Single-Werte
+- [users.txt.example](https://github.com/wlanboy/valkey-compose/blob/main/users.txt.example): Vorlage für die Benutzerliste mit ACL-Regeln
+
+## Skripte
+
+- [gen-users-acl.sh](https://github.com/wlanboy/valkey-compose/blob/main/gen-users-acl.sh): erzeugt `users.acl` und `masterauth.conf` aus `.env` und `users.txt`
+- [cluster-init.sh](https://github.com/wlanboy/valkey-compose/blob/main/cluster-init.sh): baut den Cluster über 3 PCs auf und nimmt leere Nodes wieder auf, darf mehrfach laufen
+- [cluster-rebalance.sh](https://github.com/wlanboy/valkey-compose/blob/main/cluster-rebalance.sh): macht nach einem Ausfall Node `a` auf jedem PC wieder zum Master
+- [cluster-init-single.sh](https://github.com/wlanboy/valkey-compose/blob/main/cluster-init-single.sh): baut den Single-PC-Cluster einmalig auf
+- [lib.sh](https://github.com/wlanboy/valkey-compose/blob/main/lib.sh): gemeinsame Funktionen der Cluster-Skripte
